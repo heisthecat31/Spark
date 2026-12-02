@@ -63,13 +63,17 @@ Write-Host "Last release tag: $lastTag ($lastVersion); Spark.csproj says $csproj
 
 # Commits since the last release, oldest first, minus merges and our own release commits.
 $range = if ($lastTag) { "$lastTag..HEAD" } else { 'HEAD' }
-$sep = [char]0x1f
-$commits = @(git log $range --no-merges --reverse "--format=%H$sep%s$sep%b" -z 2>$null |
-	ForEach-Object { $_ -split "`0" } |
+# One git call per commit: PowerShell splits native output into lines, so a single
+# "git log" of multi-line messages can't be parsed reliably.
+$commits = @(git rev-list --no-merges --reverse $range |
 	Where-Object { $_.Trim() } |
 	ForEach-Object {
-		$p = $_.Trim("`n") -split $sep, 3
-		[pscustomobject]@{ Sha = $p[0]; Subject = $p[1]; Body = if ($p.Count -gt 2) { $p[2] } else { '' } }
+		$sha = $_.Trim()
+		[pscustomobject]@{
+			Sha     = $sha
+			Subject = ((git log -1 --format=%s $sha) -join ' ').Trim()
+			Body    = ((git log -1 --format=%b $sha) -join "`n").Trim()
+		}
 	} |
 	Where-Object { $_.Subject -notmatch '^Release \d+\.\d+\.\d+' })
 
@@ -88,7 +92,10 @@ if ($csprojVersion -gt $lastVersion) {
 else {
 	if ($Bump -eq 'auto') {
 		$allText = ($commits | ForEach-Object { "$($_.Subject)`n$($_.Body)" }) -join "`n"
-		$Bump = if ($allText -match '#major') { 'major' } elseif ($allText -match '#minor') { 'minor' } else { 'patch' }
+		# Only a standalone token counts, so prose like "#minor/#major" in a message doesn't bump.
+		$Bump = if ($allText -match '(?m)(^|\s)#major(\s|$)') { 'major' }
+		elseif ($allText -match '(?m)(^|\s)#minor(\s|$)') { 'minor' }
+		else { 'patch' }
 	}
 	$newVersion = switch ($Bump) {
 		'major' { [version]::new($lastVersion.Major + 1, 0, 0) }
@@ -113,7 +120,7 @@ if (Test-Path $handWritten) {
 }
 else {
 	$lines = foreach ($c in $commits) {
-		$s = ($c.Subject -replace '\s*#(major|minor|patch)\b', '' -replace '\s*\[(skip|no) release\]', '').Trim()
+		$s = ($c.Subject -replace '(^|\s)#(major|minor|patch)(?=\s|$)', '' -replace '\s*\[(skip|no) release\]', '').Trim()
 		if ($s) { "- $s ([``$($c.Sha.Substring(0, 7))``](https://github.com/$Repo/commit/$($c.Sha)))" }
 	}
 	$body = if ($lines) { $lines -join "`n" } else { "- Version bump." }
