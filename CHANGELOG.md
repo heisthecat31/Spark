@@ -2,6 +2,13 @@
 
 All notable changes to Spark. New entries are added automatically by the release workflow.
 
+## [3.2.6] - 2026-12-02
+
+- Fix settings corruption, stop tracking SecretKeys.cs, add release workflow ([`d5c1341`](https://github.com/heisthecat31/Spark/commit/d5c13415238fbbef7c1d7428d76f39f5e042fb89))
+- Fix release script failing on multi-line commit messages ([`43c4c48`](https://github.com/heisthecat31/Spark/commit/43c4c4893f75947961e60fff74449e64ba1562d0))
+
+**Full changes:** https://github.com/heisthecat31/Spark/compare/update-3.2.5...update-3.2.6
+
 ## [3.2.5] - 2026-11-15
 
 Replaced all VRML to EML,
