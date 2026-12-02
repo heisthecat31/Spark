@@ -4068,7 +4068,9 @@ namespace Spark
 			
 			SparkClosing?.Invoke();
 			try { FriendsPresence.PushOffline(); } catch { }
-			SparkSettings.instance.Save();
+			// Synchronous: a background save here used to get killed by Environment.Exit mid-write,
+			// leaving settings.json empty.
+			SparkSettings.instance.SaveNow();
 			
 			if (closingWindow != null)
 			{

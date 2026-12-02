@@ -37,6 +37,8 @@ namespace Spark
 		public static Dictionary<string, AnimationKeyframes> animations;
 
 
+		private static readonly object saveLock = new object();
+
 		public void Save()
 		{
 			try
@@ -49,13 +51,11 @@ namespace Spark
 				{
 					try
 					{
-						if (!File.Exists(Path.GetDirectoryName(filename)))
+						lock (saveLock)
 						{
-							Directory.CreateDirectory(Path.GetDirectoryName(filename));
+							string json = JsonConvert.SerializeObject(this, Formatting.Indented);
+							SafeJsonFile.WriteAtomic(filename, json);
 						}
-
-						string json = JsonConvert.SerializeObject(this, Formatting.Indented);
-						File.WriteAllText(filename, json);
 
 
 						// animation files
@@ -96,14 +96,10 @@ namespace Spark
 			try
 			{
 				// general settings file
-				if (File.Exists(filename))
+				instance = SafeJsonFile.LoadWithRecovery<CameraWriteSettings>(filename, out _);
+				if (instance == null)
 				{
-					string json = File.ReadAllText(filename);
-					instance = JsonConvert.DeserializeObject<CameraWriteSettings>(json);
-				}
-				else
-				{
-					Console.WriteLine($"Settings file doesn't exist, creating.");
+					Console.WriteLine($"Camera settings file missing or unrecoverable, using defaults.");
 					instance = new CameraWriteSettings();
 				}
 			}

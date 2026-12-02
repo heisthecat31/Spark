@@ -368,4 +368,16 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+  <ItemGroup>
+    <None Remove="SecretKeys.cs.template" />
+  </ItemGroup>
+  <!-- SecretKeys.cs holds real keys and is gitignored. On a fresh clone, create it from the blank
+       template so the project still builds. An existing SecretKeys.cs is never overwritten. -->
+  <Target Name="CreateSecretKeysFromTemplate" BeforeTargets="BeforeBuild;CoreCompile" Condition="!Exists('$(MSBuildProjectDirectory)\SecretKeys.cs')">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\SecretKeys.cs.template" DestinationFiles="$(MSBuildProjectDirectory)\SecretKeys.cs" />
+    <Message Importance="high" Text="Created SecretKeys.cs from SecretKeys.cs.template. Fill in your own keys; this file is gitignored." />
+    <ItemGroup>
+      <Compile Include="$(MSBuildProjectDirectory)\SecretKeys.cs" />
+    </ItemGroup>
+  </Target>
 </Project>

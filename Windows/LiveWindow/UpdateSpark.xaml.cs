@@ -425,6 +425,7 @@ exit
                     {
                         Dispatcher.Invoke(() =>
                         {
+                            SparkSettings.WaitForPendingSave();
                             Process.GetCurrentProcess().Kill();
                         });
                     });

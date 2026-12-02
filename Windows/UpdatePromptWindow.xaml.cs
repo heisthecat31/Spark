@@ -126,7 +126,7 @@ namespace Spark
                 // since the installer needs Spark.exe to not be running to replace its files.
                 Task.Delay(500).ContinueWith(t =>
                 {
-                    Dispatcher.Invoke(() => Process.GetCurrentProcess().Kill());
+                    Dispatcher.Invoke(() => { SparkSettings.WaitForPendingSave(); Process.GetCurrentProcess().Kill(); });
                 });
             }
             catch (Exception ex)

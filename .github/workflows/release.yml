@@ -1,0 +1,146 @@
+name: Release Spark
+
+# Every push to main builds the MSI, bumps the version, updates CHANGELOG.md and publishes a
+# GitHub release in the format the in-app updater expects:
+#   tag "update-X.Y.Z", title "Update X.Y.Z", asset "SparkInstaller_vX.Y.Z.0.msi".
+#
+# Controlling it from a commit message:
+#   [skip release]   don't release this push
+#   #minor / #major  bump minor or major instead of patch
+# Bumping <Version> in Spark.csproj by hand also works; that version is used as-is.
+# Hand-written notes: add RELEASE_NOTES_X.Y.Z.md for the upcoming version and it's used
+# instead of the commit list.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/agents/**'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: write
+
+# One release at a time; a push that lands mid-release queues behind it instead of racing
+# it for the same version number.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!contains(github.event.head_commit.message, '[skip release]') &&
+       !contains(github.event.head_commit.message, '[no release]') &&
+       !startsWith(github.event.head_commit.message, 'Release '))
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Branch tip, not the triggering SHA: a run that waited in the queue must see the
+          # previous run's version bump.
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Work out version and changelog
+        id: prep
+        shell: pwsh
+        run: ./.github/scripts/prepare-release.ps1 -Bump '${{ inputs.bump || 'auto' }}' -Repo '${{ github.repository }}'
+
+      - name: Setup .NET
+        if: steps.prep.outputs.skip != 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node (overlay build)
+        if: steps.prep.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Overlay/package-lock.json
+
+      - name: Write SecretKeys.cs
+        if: steps.prep.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          SECRET_KEYS_CS: ${{ secrets.SECRET_KEYS_CS }}
+        run: |
+          # Releases must carry the real keys, or Discord login/RPC is broken for everyone who updates.
+          if ([string]::IsNullOrWhiteSpace($env:SECRET_KEYS_CS)) {
+            Write-Host '::error title=Missing SECRET_KEYS_CS secret::Add the full contents of your local SecretKeys.cs as the SECRET_KEYS_CS repository secret (Settings > Secrets and variables > Actions).'
+            exit 1
+          }
+          if ($env:SECRET_KEYS_CS -notmatch 'CLIENT_SECRET\s*=\s*"[^"]+"') {
+            Write-Host '::error title=SECRET_KEYS_CS looks blank::The secret has an empty CLIENT_SECRET; it looks like the template, not your real SecretKeys.cs.'
+            exit 1
+          }
+          [IO.File]::WriteAllText("$PWD\SecretKeys.cs", $env:SECRET_KEYS_CS, (New-Object System.Text.UTF8Encoding($true)))
+
+      - name: Build MSI
+        if: steps.prep.outputs.skip != 'true'
+        shell: cmd
+        run: call build-installer.bat Release
+
+      - name: Find MSI
+        if: steps.prep.outputs.skip != 'true'
+        id: msi
+        shell: pwsh
+        run: |
+          $msi = "IgniteBot.Installer\Installs\SparkInstaller_v${{ steps.prep.outputs.version }}.0.msi"
+          if (-not (Test-Path $msi)) {
+            Get-ChildItem IgniteBot.Installer\Installs -ErrorAction SilentlyContinue | Format-Table Name, Length
+            throw "Expected $msi was not built."
+          }
+          "path=$msi" >> $env:GITHUB_OUTPUT
+          "{0:N1} MB" -f ((Get-Item $msi).Length / 1MB)
+
+      - name: Commit version bump, tag and push
+        if: steps.prep.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Explicit paths only: SecretKeys.cs is on disk in this job and must never be committed.
+          git add -- Spark.csproj CHANGELOG.md
+          git commit -m "Release ${{ steps.prep.outputs.version }} [skip ci]"
+          if ($LASTEXITCODE -ne 0) { throw 'git commit failed.' }
+          for ($i = 1; $i -le 5; $i++) {
+            git push origin HEAD:${{ github.ref_name }}
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($i -eq 5) { throw 'Could not push the release commit.' }
+            Write-Host "Push rejected (new commits on ${{ github.ref_name }}); rebasing and retrying..."
+            git pull --rebase origin ${{ github.ref_name }}
+          }
+          git tag ${{ steps.prep.outputs.tag }}
+          git push origin ${{ steps.prep.outputs.tag }}
+
+      - name: Publish GitHub release
+        if: steps.prep.outputs.skip != 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create '${{ steps.prep.outputs.tag }}' '${{ steps.msi.outputs.path }}' `
+            --title '${{ steps.prep.outputs.title }}' `
+            --notes-file release-notes.md `
+            --latest
+
+      - name: Clean up secrets
+        if: always()
+        shell: pwsh
+        run: Remove-Item SecretKeys.cs -Force -ErrorAction SilentlyContinue

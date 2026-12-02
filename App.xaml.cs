@@ -79,6 +79,7 @@ namespace Spark
 		public void ExitApplication()
 		{
 			Program.running = false;
+			SparkSettings.WaitForPendingSave();
 			Dispatcher.Invoke(() =>
 			{
 				Current.Shutdown();

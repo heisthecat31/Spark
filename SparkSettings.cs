@@ -545,34 +545,41 @@ namespace Spark
 		#endregion
 
 
+		private static readonly string SettingsFilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IgniteVR", "Spark", "settings.json");
+
+		/// <summary>Serialises writers so two saves can never interleave on the same file.</summary>
+		private static readonly object saveLock = new object();
+
+		/// <summary>Saves on a background thread. Safe to call often; writes are atomic.</summary>
 		public void Save()
+		{
+			Task.Run(SaveNow);
+		}
+
+		/// <summary>
+		/// Saves synchronously. Use on shutdown: a background Save() can be killed by
+		/// Environment.Exit before it finishes.
+		/// </summary>
+		public void SaveNow()
 		{
 			try
 			{
-				string filename = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IgniteVR", "Spark", "settings.json");
-
-				Task.Run(() =>
+				lock (saveLock)
 				{
-					try
-					{
-						if (!Directory.Exists(Path.GetDirectoryName(filename)))
-						{
-							Directory.CreateDirectory(Path.GetDirectoryName(filename));
-						}
-
-						string json = JsonConvert.SerializeObject(this, Formatting.Indented);
-						File.WriteAllText(filename, json);
-					}
-					catch (Exception e)
-					{
-						Console.WriteLine($"Error writing to settings file\n{e}");
-					}
-				});
+					string json = JsonConvert.SerializeObject(this, Formatting.Indented);
+					SafeJsonFile.WriteAtomic(SettingsFilePath, json);
+				}
 			}
 			catch (Exception e)
 			{
-				Console.WriteLine($"Error writing to settings file (outside)\n{e}");
+				Console.WriteLine($"Error writing to settings file\n{e}");
 			}
+		}
+
+		/// <summary>Blocks until any in-flight background save has finished writing.</summary>
+		public static void WaitForPendingSave()
+		{
+			lock (saveLock) { }
 		}
 
 		public static void Load()
@@ -580,16 +587,12 @@ namespace Spark
 			try
 			{
 				Console.WriteLine("Reading settings file.");
-				string filename = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IgniteVR", "Spark", "settings.json");
-				if (File.Exists(filename))
+				instance = SafeJsonFile.LoadWithRecovery<SparkSettings>(SettingsFilePath, out bool existed);
+				if (instance == null)
 				{
-					string json = File.ReadAllText(filename);
-					instance = JsonConvert.DeserializeObject<SparkSettings>(json);
-					// instance = JsonSerializer.Deserialize<SparkSettings>(json);
-				}
-				else
-				{
-					Console.WriteLine($"Settings file doesn't exist, creating.");
+					Console.WriteLine(existed
+						? "Settings file was corrupt and no backup was usable; starting with defaults."
+						: "Settings file doesn't exist, creating.");
 					instance = new SparkSettings();
 				}
 			}
