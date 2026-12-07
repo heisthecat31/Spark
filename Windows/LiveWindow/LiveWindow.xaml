@@ -109,6 +109,14 @@
              as an implicit style, so it can't bleed into unrelated Labels elsewhere in the app. -->
         <Style x:Key="TabHeaderLabel" TargetType="Label">
             <Setter Property="Foreground" Value="{DynamicResource TextDim}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Label">
+                        <TextBlock Text="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type TabItem}}, Path=IsSelected}" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
@@ -127,13 +135,11 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <!-- When the tabs don't fit, shrink them (text and icons) to the available width
-                         instead of showing a scrollbar. DownOnly: never scaled up past normal size. -->
-                    <Viewbox Grid.Column="0" Panel.ZIndex="1" Stretch="Uniform" StretchDirection="DownOnly"
-                             HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <StackPanel x:Name="headerPanel" Orientation="Horizontal" IsItemsHost="True"
-                                    Margin="2,2,2,0" KeyboardNavigation.TabIndex="1"/>
-                    </Viewbox>
+                    <!-- When the tabs don't fit, the widest ones are narrowed and their names cut off
+                         with an ellipsis; text and icons stay at normal size (no Viewbox scaling). -->
+                    <l:TabStripPanel x:Name="headerPanel" Grid.Column="0" Panel.ZIndex="1" IsItemsHost="True"
+                                     ClipToBounds="True" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                     Margin="2,2,2,0" KeyboardNavigation.TabIndex="1"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,2,6,0" VerticalAlignment="Center">
                         <Button Style="{StaticResource TabStripIconButton}" Click="RefreshDashboardClick"
                                 ToolTip="Reload the dashboard view">
@@ -318,9 +324,17 @@
 
                 <!-- which overlay the toggle shows: a built-in one, a file from the Overlays folder, or any typed URL -->
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                    <Button DockPanel.Dock="Right" Content="…" Width="26" Height="24" Margin="4,0,0,0" Padding="0"
+                    <!-- Drawn dots rather than the "…" character: that glyph sits on the text
+                         baseline, so it always rendered low in the button. -->
+                    <Button DockPanel.Dock="Right" Width="26" Height="24" Margin="4,0,0,0" Padding="0"
                             ToolTip="Open the folder for your own overlays (.html files there show up in this list)"
-                            Click="OpenOverlayFolder_Click"/>
+                            Click="OpenOverlayFolder_Click">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse Width="3" Height="3" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <Ellipse Width="3" Height="3" Margin="2,0" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <Ellipse Width="3" Height="3" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </StackPanel>
+                    </Button>
                     <ComboBox x:Name="OverlayPicker" Height="24" FontSize="11" IsEditable="True"
                               ToolTip="Overlay shown by the Spectator overlay toggle. Pick one, or type any URL and press Enter."
                               SelectionChanged="OverlayPicker_SelectionChanged"
@@ -507,10 +521,10 @@
                 </TabControl.Resources>
                 <TabItem x:Name="DashboardTab" FontSize="12.5" Padding="7,0,7,0" Margin="4,-2,-2,0" Visibility="{l:SettingBinding showDashboardTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/view-dashboard.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="{x:Static p:Resources.Dashboard}" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <Grid>
                         <!-- The dashboard renders the design's own markup (resources/dashboard.html).
@@ -1236,20 +1250,20 @@
 
                 <TabItem x:Name="ReplayAnalyserTabItem" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showReplayAnalyserTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/baseline_replay_white_24px.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Replay Analyser" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:ReplayAnalyserTab />
                 </TabItem>
 
                 <!--<TabItem x:Name="PlayerStatsTab" FontSize="12.5" Padding="7,0,7,0" Visibility="Visible">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/chart-bar.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Player Stats 👤 Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:PlayerStats/>
                 </TabItem>-->
@@ -1257,30 +1271,30 @@
 
                 <TabItem x:Name="PortalTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showPortalTab, Converter={StaticResource BoolToVis}}">
                    <TabItem.Header>
-                       <StackPanel Orientation="Horizontal">
+                       <DockPanel>
                            <Image Source="/img/orbit.png" Height="14" VerticalAlignment="Center"/>
                            <Label Content="Portal" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                       </StackPanel>
+                       </DockPanel>
                     </TabItem.Header>
                     <l:Portal />
                 </TabItem>
 
                 <TabItem x:Name="WebBrowserTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showWebBrowserTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/web.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Browser" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:WebBrowserTab />
                 </TabItem>
 
                 <TabItem x:Name="FriendsTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showFriendsTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/earth.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Friends" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:FriendsTab />
                 </TabItem>
@@ -1292,10 +1306,10 @@
                 
                 <TabItem x:Name="LinksTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showLinksTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/link.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="{x:Static p:Resources.Atlas}" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <Grid>
                         <Grid.RowDefinitions>
@@ -1416,10 +1430,10 @@
                 </TabItem>
                 <TabItem x:Name="EventLogTab" FontSize="12.5" Padding="7,0,7,0" MouseUp="EventLogTabClicked" TouchUp="EventLogTabClicked" Visibility="{l:SettingBinding showEventLogTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/script-text-outline.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Event log" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <Grid Background="{DynamicResource SurfaceGround}" Margin="12">
                         <Border Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}"
@@ -1508,10 +1522,10 @@
                 </TabItem>
                 <TabItem x:Name="ScoreboardTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showScoreboardTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/text-box-outline.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="{x:Static p:Resources.Scoreboard}" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <Grid Background="{DynamicResource ControlDarkerBackground}">
                         <Grid.RowDefinitions>
@@ -1586,10 +1600,10 @@
                 
                 <TabItem x:Name="SpeakerSystemTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showSpeakerSystemTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/speaker.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Music" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <Grid Background="{DynamicResource ControlDarkerBackground}">
                         <Grid.RowDefinitions>
@@ -1632,10 +1646,10 @@
                 
                 <!--<TabItem x:Name="StatsTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{Binding PlayercardsTabVisibility}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/cards-outline.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="{x:Static p:Resources.Playercards}" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <DockPanel>
                         <wv2:WebView2 Name="PlayercardWebView" />
@@ -1645,10 +1659,10 @@
                 
                 <TabItem x:Name="ServerInfoTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showServerInfoTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/card-search-outline.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Server" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:ServerInfo/>
                 </TabItem>
@@ -1656,10 +1670,10 @@
 
                 <TabItem x:Name="WriteAPITab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showWriteAPITab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/camera-outline.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Camera" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:CameraWrite/>
                 </TabItem>
@@ -1667,10 +1681,10 @@
                 
                 <TabItem x:Name="EchoGPTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showEchoGPTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/flag-checkered.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Echo GP" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:EchoGP/>
                 </TabItem>
@@ -1678,10 +1692,10 @@
                 
                 <TabItem x:Name="PrivateMatchRulesTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showPrivateMatchRulesTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/application-cog-outline.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Rules" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:PrivateMatchRulesWindow/>
                 </TabItem>
@@ -1689,10 +1703,10 @@
                 
                 <TabItem x:Name="CreateServerTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showCreateServerTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/earth.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="Servers" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:CreateServerControls/>
                 </TabItem>
@@ -1701,10 +1715,10 @@
 
                 <TabItem x:Name="PlayerCardTab" FontSize="12.5" Padding="7,0,7,0" Visibility="{l:SettingBinding showPlayerCardTab, Converter={StaticResource BoolToVis}}">
                     <TabItem.Header>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Image Source="/img/cards-outline.png" Height="14" VerticalAlignment="Center"/>
                             <Label Content="PlayerCard" Padding="4,0,0,0" VerticalAlignment="Center" Style="{StaticResource TabHeaderLabel}"/>
-                        </StackPanel>
+                        </DockPanel>
                     </TabItem.Header>
                     <l:CreatePlayerCardTab/>
                 </TabItem>

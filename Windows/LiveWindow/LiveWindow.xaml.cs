@@ -1957,7 +1957,7 @@ namespace Spark
 
         private void OpenWikiClick(object sender, RoutedEventArgs e)
         {
-            OpenExternalLink("https://echopedia.gg/wiki/Spark");
+            OpenExternalLink("https://echopedia.ntsfranz.com/index.php/Echopedia");
         }
 
         private void OpenDiscordClick(object sender, RoutedEventArgs e)

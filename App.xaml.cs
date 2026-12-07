@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using System.Windows;
+using System.Windows.Media;
 
 namespace Spark
 {
@@ -13,6 +14,17 @@ namespace Spark
 		{
 			// Disable hardware acceleration so Oculus Dash and OBS can capture the window correctly
 			System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+
+			// Crisp text in every window. The themes ask for Display/ClearType through an implicit
+			// Control style, but implicit styles only match their exact type (not Button, TextBlock,
+			// or our Window subclasses), so most text was laid out at fractional pixels and blurred.
+			// These are inherited properties, so setting the default on Window reaches all children.
+			TextOptions.TextFormattingModeProperty.OverrideMetadata(typeof(Window),
+				new FrameworkPropertyMetadata(TextFormattingMode.Display, FrameworkPropertyMetadataOptions.Inherits));
+			TextOptions.TextRenderingModeProperty.OverrideMetadata(typeof(Window),
+				new FrameworkPropertyMetadata(TextRenderingMode.ClearType, FrameworkPropertyMetadataOptions.Inherits));
+			FrameworkElement.UseLayoutRoundingProperty.OverrideMetadata(typeof(Window),
+				new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.Inherits));
 
 			// load settings file
 			SparkSettings.Load();

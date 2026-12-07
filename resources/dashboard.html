@@ -53,10 +53,10 @@
 
 <div id="arenaView" style="display:flex; flex-direction:column; gap:12px; height:100%; min-height:0;">
   <!-- ROW 1 -->
-  <div style="display:flex; gap:12px; height:292px; flex-shrink:0;">
+  <div style="display:flex; gap:12px; flex:5 1 0; min-height:260px;">
 
     <!-- Last throw -->
-    <div class="card" style="width:316px; flex-shrink:0; gap:10px;">
+    <div class="card" style="flex:6 1 0; min-width:290px; gap:10px;">
       <div class="row" style="align-items:baseline; justify-content:space-between;">
         <select id="dashItem" class="cap header-select">
           <option>Last Throw</option>
@@ -111,15 +111,15 @@
     </div>
 
     <!-- Telemetry column -->
-    <div style="width:216px; flex-shrink:0; display:flex; flex-direction:column; gap:12px;">
+    <div style="flex:4 1 0; min-width:200px; display:flex; flex-direction:column; gap:12px;">
       <div class="card" style="flex-shrink:0; padding-bottom:9px;">
         <div class="cap" style="margin-bottom:4px;">Disc speed</div>
         <div class="row" style="align-items:baseline; gap:5px;">
           <div class="m" id="discSpeed" style="font-size:22px; font-weight:700; line-height:1;">--</div>
           <div style="font-size:10px; color:var(--text-faint);">m/s</div>
         </div>
-        <svg width="192" height="16" viewBox="0 0 192 16" fill="none" style="margin-top:5px; display:block;">
-          <polyline id="spark" points="" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <svg width="100%" height="16" viewBox="0 0 192 16" preserveAspectRatio="none" fill="none" style="margin-top:5px; display:block;">
+          <polyline id="spark" points="" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
         </svg>
         <div class="row" style="justify-content:space-between; margin-top:3px;">
           <div style="font-size:9px; color:var(--text-faint);">Last 60 s</div>
@@ -140,7 +140,7 @@
     </div>
 
     <!-- Network -->
-    <div class="card grow">
+    <div class="card" style="flex:6 1 0; min-width:240px;">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
         <div class="cap">Network</div>
         <div id="netChip" class="row" style="gap:6px; height:20px; padding:0 8px; border-radius:10px; background:var(--raised); border:1px solid var(--border);">
@@ -166,7 +166,7 @@
   </div>
 
   <!-- ROW 2 -->
-  <div style="display:flex; gap:12px; flex-grow:1; min-height:0;">
+  <div style="display:flex; gap:12px; flex:3 1 0; min-height:120px;">
     <div class="card grow">
       <div class="row" style="justify-content:space-between; margin-bottom:9px;">
         <div class="cap">Previous rounds</div>
@@ -195,10 +195,10 @@
 <!-- Combat mode: same card language as the arena view above, different anatomy. -->
 <div id="combatView" style="display:none; flex-direction:column; gap:12px; height:100%; min-height:0;">
   <!-- ROW 1 -->
-  <div style="display:flex; gap:12px; height:292px; flex-shrink:0;">
+  <div style="display:flex; gap:12px; flex:5 1 0; min-height:260px;">
 
     <!-- Match: score, clock, objective, team totals -->
-    <div class="card" style="width:340px; flex-shrink:0;">
+    <div class="card" style="flex:6 1 0; min-width:310px;">
       <div class="row" style="justify-content:space-between; align-items:baseline;">
         <div class="cap">Match</div>
         <div class="cap" id="cMap" style="color:var(--text-dim);">--</div>
@@ -287,7 +287,7 @@
     </div>
 
     <!-- Kill feed -->
-    <div class="card" style="width:216px; flex-shrink:0;">
+    <div class="card" style="flex:4 1 0; min-width:200px;">
       <div class="row" style="justify-content:space-between; margin-bottom:8px;">
         <div class="cap">Kill feed</div>
         <div class="m" id="cFeedCount" style="font-size:10px; color:var(--text-faint);"></div>
@@ -296,7 +296,7 @@
     </div>
 
     <!-- Network -->
-    <div class="card grow">
+    <div class="card" style="flex:6 1 0; min-width:240px;">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
         <div class="cap">Network</div>
         <div class="row" style="gap:6px; height:20px; padding:0 8px; border-radius:10px; background:var(--raised); border:1px solid var(--border);">
@@ -322,7 +322,7 @@
   </div>
 
   <!-- ROW 2: rosters -->
-  <div style="display:flex; gap:12px; flex-grow:1; min-height:0;">
+  <div style="display:flex; gap:12px; flex:3 1 0; min-height:120px;">
     <div class="card grow">
       <div class="row" style="justify-content:space-between; margin-bottom:8px;">
         <div class="cap" style="color:var(--blue);">Blue team</div>

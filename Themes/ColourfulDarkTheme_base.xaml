@@ -212,11 +212,10 @@
                                           RecognizesAccessKey="True" 
                                           SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" 
                                           VerticalAlignment="Center"
-                                          HorizontalAlignment="Center">
-                            <ContentPresenter.Effect>
-                                <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.3" Color="Black"/>
-                            </ContentPresenter.Effect>
-                        </ContentPresenter>
+                                          HorizontalAlignment="Center"/>
+                        <!-- No Effect on the content: a DropShadowEffect renders the text into a
+                             bitmap without ClearType, so button labels came out blurry wherever
+                             they landed on a fractional pixel (Wiki blurry, Discord sharp). -->
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
