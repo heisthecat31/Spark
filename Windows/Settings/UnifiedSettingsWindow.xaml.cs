@@ -974,6 +974,7 @@ namespace Spark
 
 			// setting already handled in binding
 			ComboBox box = (ComboBox)sender;
+			Program.cameraController?.ResumeControl();
 			CameraModeDropdownChanged(box.SelectedIndex);
 		}
 
@@ -983,6 +984,7 @@ namespace Spark
 			{
 				case 0:
 				case 1:
+				case 6:
 					followSpecificPlayerPanel.Visibility = Visibility.Collapsed;
 					followCameraModeLabel.Visibility = Visibility.Collapsed;
 					followCameraModeDropdown.Visibility = Visibility.Collapsed;
@@ -1032,6 +1034,7 @@ namespace Spark
 
 		private void SpectatorCameraFindNow(object sender, RoutedEventArgs e)
 		{
+			Program.cameraController?.ResumeControl();
 			CameraWriteController.UseCameraControlKeys();
 		}
 

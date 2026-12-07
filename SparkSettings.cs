@@ -168,6 +168,13 @@ namespace Spark
 		public int goProTargetHand { get; set; } = 0;
 		public float goProWiderFov { get; set; } = 100f;
 		public string goProPlayerName { get; set; } = "";
+
+		/// <summary>
+		/// Spark's own cameras (AI Director, GoPro, ...) write the spectator camera straight into
+		/// echovr.exe's memory when the game runs on this PC: per-frame and smooth, instead of the
+		/// HTTP API's ~30 updates/s. Falls back to the HTTP API when off or unavailable.
+		/// </summary>
+		public bool cameraDirectMemoryWrite { get; set; } = true;
 		public bool discHolderFollowRestrictTeam { get; set; } = false;
 		public int discHolderFollowCamMode { get; set; } = 0;
 		public bool toggleMinimapAfterGoals { get; set; } = false;

@@ -384,6 +384,7 @@
 										<ComboBoxItem Content="{x:Static p:Resources.Follow_specific_player}"/>
 										<ComboBoxItem Content="Follow Discholder"/>
 										<ComboBoxItem Content="GoPro (Hand camera)"/>
+										<ComboBoxItem Content="AI Director (follows the play)"/>
 									</ComboBox>
 									<Button x:Name="findCameraNowButton" Content="{x:Static p:Resources.Find_Now}" Style="{StaticResource SecondaryButtonStyle}" Click="SpectatorCameraFindNow" Padding="12,6"/>
 								</StackPanel>

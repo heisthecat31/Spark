@@ -22,7 +22,20 @@ namespace Spark
 		public Func<CameraTransform, float, Task> OnUpdate;
 		public readonly List<Func<CameraTransform, float, Task>> updateCallbacks = new List<Func<CameraTransform, float, Task>>();
 		public readonly CameraTransform cameraTransform;
-		public int fps = 60;
+		public int fps = 90;
+		private const int MaxWritesInFlight = 3;
+		private int writesInFlight;
+		private volatile bool writeFailed;
+		private volatile bool apiModeSet;
+		private readonly Stopwatch apiModeTimer = new Stopwatch();
+		private volatile bool memoryApiRequested;
+
+		/// <summary>Let Spark take the camera again after the user switched modes in game.</summary>
+		public void ResumeControl()
+		{
+			memoryApiRequested = false;
+			apiModeSet = false;
+		}
 		private int fetchFailDelayMS = 500;
 		private readonly Stopwatch sw = new Stopwatch();
 		private readonly Stopwatch frameTimer = new Stopwatch();
@@ -44,6 +57,8 @@ namespace Spark
 				// if no listeners, don't bother with other stuff
 				if (updateCallbacks.Count == 0)
 				{
+					apiModeSet = false;
+					memoryApiRequested = false;
 					Thread.Sleep(fetchFailDelayMS);
 					continue;
 				}
@@ -68,26 +83,86 @@ namespace Spark
 				{
 				}
 
-				Debug.WriteLine(sw.ElapsedMilliseconds);
 
 				// write the current state to the game
 				switch (backend)
 				{
 					case Backend.Builtin:
 					{
-						string resp = await CameraWriteController.SetCameraTransformAsync(cameraTransform);
-						if (string.IsNullOrEmpty(resp))
+						// Same PC as the game: write the pose straight into the spectator camera,
+						// every frame, with no HTTP queue (see EchoMemoryCamera).
+						bool localGame = !Program.spectateMeController.spectateMe;
+						if (localGame && EchoMemoryCamera.TryWrite(cameraTransform)) break;
+						if (localGame && EchoMemoryCamera.Available)
 						{
+							// The memory path works but the camera isn't in api mode. Ask for it once;
+							// after that a different mode means the user switched cameras in game
+							// (or opened the Ctrl+L editor), so leave the camera alone until
+							// ResumeControl() (camera mode re-applied from Spark, or a new match).
+							if (!memoryApiRequested)
+							{
+								memoryApiRequested = true;
+								CameraWriteController.SetCameraMode(CameraWriteController.CameraMode.api);
+							}
+
+							break;
+						}
+
+						// The game answers each request only once per server tick (~33ms), so awaiting
+						// every write caps the camera at ~30 updates/s and it visibly stutters. Keep a
+						// few writes in flight on parallel connections instead, each carrying the
+						// transform as it was at send time.
+						if (writeFailed)
+						{
+							writeFailed = false;
+							apiModeSet = false;
 							Thread.Sleep(fetchFailDelayMS);
 							continue;
 						}
 
-						CameraWriteController.SetCameraMode(CameraWriteController.CameraMode.api);
+						// Re-assert api mode about once a second (not every frame) in case something else switched it.
+						if (!apiModeTimer.IsRunning || apiModeTimer.ElapsedMilliseconds > 1000)
+						{
+							apiModeTimer.Restart();
+							apiModeSet = false;
+						}
+
+						if (Volatile.Read(ref writesInFlight) < MaxWritesInFlight)
+						{
+							Interlocked.Increment(ref writesInFlight);
+							string body = JsonConvert.SerializeObject(cameraTransform);
+							_ = Task.Run(async () =>
+							{
+								try
+								{
+									string resp = await FetchUtils.PostRequestAsync("http://127.0.0.1:" + (Program.spectateMeController.spectateMe ? SpectateMeController.SPECTATEME_PORT : "6721") + "/camera_transform", null, body);
+									if (string.IsNullOrEmpty(resp)) writeFailed = true;
+									else if (!apiModeSet)
+									{
+										apiModeSet = true;
+										CameraWriteController.SetCameraMode(CameraWriteController.CameraMode.api);
+									}
+								}
+								finally
+								{
+									Interlocked.Decrement(ref writesInFlight);
+								}
+							});
+						}
+
 						break;
 					}
 					case Backend.WriteAPI:
 					{
-						string resp = await FetchUtils.PostRequestAsync("http://127.0.0.1:6723/camera_transform", null, JsonConvert.SerializeObject(cameraTransform));
+						// WriteAPI's endpoint is /echovr/camera_transform and takes {position:{X,Y,Z}, rotation:{X,Y,Z,W}}.
+						Vector3 wp = cameraTransform.Position;
+						Quaternion wr = cameraTransform.Rotation;
+						string writeApiBody = JsonConvert.SerializeObject(new
+						{
+							position = new { wp.X, wp.Y, wp.Z },
+							rotation = new { wr.X, wr.Y, wr.Z, wr.W },
+						});
+						string resp = await FetchUtils.PostRequestAsync("http://127.0.0.1:6723/echovr/camera_transform", null, writeApiBody);
 						if (string.IsNullOrEmpty(resp))
 						{
 							Thread.Sleep(fetchFailDelayMS);

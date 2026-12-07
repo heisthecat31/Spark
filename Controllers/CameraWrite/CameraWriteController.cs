@@ -19,6 +19,7 @@ namespace Spark
 		private static Dictionary<string, int> playerCameraIndices = new Dictionary<string, int>();
 		private static System.Timers.Timer autoFollowTimer;
 		public static GoProCamera goProCamera = new GoProCamera();
+		public static AiDirectorCamera aiDirectorCamera = new AiDirectorCamera();
 		
 		public const float Deg2Rad = 1 / 57.29578f;
 		public const float Rad2Deg = 57.29578f;
@@ -42,6 +43,8 @@ namespace Spark
 
 			Program.JoinedGame += (_) =>
 			{
+				EchoMemoryCamera.Reset();
+				Program.cameraController?.ResumeControl();
 				UseCameraControlKeys();
 				playerCameraIndices.Clear();
 				StartAutoFollowTimer();
@@ -153,10 +156,13 @@ namespace Spark
 						FollowDischolder(null, SparkSettings.instance.discHolderFollowCamMode == 1, SparkSettings.instance.discHolderFollowRestrictTeam);
 						break;
 					case 5:
+					// AI director
+					case 6:
 						StopAutoFollowTimer();
 						break;
 				}
 				goProCamera.Enabled = SparkSettings.instance.spectatorCamera == 5;
+				aiDirectorCamera.Enabled = SparkSettings.instance.spectatorCamera == 6;
 			}
 			catch (Exception ex)
 			{
