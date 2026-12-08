@@ -2,6 +2,13 @@
 
 All notable changes to Spark. New entries are added automatically by the release workflow.
 
+## [3.2.7] - 2026-12-08
+
+- Add AI Director camera and direct memory camera writes ([`e0405b4`](https://github.com/heisthecat31/Spark/commit/e0405b4efea77421924ecf64d4e8823000d56306))
+- 3.2.7: crisp text, resizable dashboard, trimmed tabs, new wiki link ([`f3c07a4`](https://github.com/heisthecat31/Spark/commit/f3c07a4509069bd604e1f6cd1b6df7aedc8d9abb))
+
+**Full changes:** https://github.com/heisthecat31/Spark/compare/update-3.2.6...update-3.2.7
+
 ## [3.2.6] - 2026-12-02
 
 - Fix settings corruption, stop tracking SecretKeys.cs, add release workflow ([`d5c1341`](https://github.com/heisthecat31/Spark/commit/d5c13415238fbbef7c1d7428d76f39f5e042fb89))
