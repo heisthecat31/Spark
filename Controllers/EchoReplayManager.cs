@@ -180,7 +180,7 @@ namespace Spark
 		/// <summary>
 		/// Downloads the latest release and installs the plugin (and the viewer, with <paramref name="needViewer"/>)
 		/// when it's newer than what's installed, or nothing is. Also updates every plugins\EchoReplay.dll in the known game folders.
-		/// A file in use (the game or viewer is running) is staged as <c>.new</c> and swapped in later.
+		/// A plugin in use (the game is running) is staged as <c>.new</c> and swapped in later; a running viewer is closed.
 		/// Returns an error message, or null when it worked.
 		/// </summary>
 		public static async Task<string> InstallOrUpdateAsync(bool needViewer)
@@ -244,20 +244,8 @@ namespace Spark
 					}
 					else if (viewerExe != null)
 					{
-						if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ViewerExeName)).Length > 0)
-						{
-							viewerError = "Close EchoReplay Viewer so it can be updated.";
-						}
-						else
-						{
-							await Task.Run(() =>
-							{
-								if (Directory.Exists(ViewerDir)) Directory.Delete(ViewerDir, true);
-								CopyDirectory(Path.GetDirectoryName(viewerExe)!, ViewerDir);
-								File.WriteAllText(ViewerVersionFile, release.tag_name);
-							});
-							Logger.LogRow(Logger.LogType.Info, $"[EchoReplay] viewer {release.tag_name} installed");
-						}
+						viewerError = await Task.Run(() => InstallViewer(Path.GetDirectoryName(viewerExe)!, release.tag_name));
+						if (viewerError == null) Logger.LogRow(Logger.LogType.Info, $"[EchoReplay] viewer {release.tag_name} installed");
 					}
 					else
 					{
@@ -287,6 +275,110 @@ namespace Spark
 			finally
 			{
 				installLock.Release();
+			}
+		}
+
+		/// <summary>
+		/// Replaces the viewer folder with <paramref name="source"/>, closing a running viewer first: it locks its own
+		/// files. The new files are copied beside the old folder and swapped in by renaming, so a failure
+		/// leaves the old viewer working. Returns an error message, or null when it worked.
+		/// </summary>
+		private static string InstallViewer(string source, string tag)
+		{
+			string staged = ViewerDir + PendingSuffix;
+			string old = ViewerDir + ".old";
+			if (Directory.Exists(staged)) Directory.Delete(staged, true);
+			CopyDirectory(source, staged);
+			File.WriteAllText(Path.Combine(staged, Path.GetFileName(ViewerVersionFile)), tag);
+
+			if (!CloseRunningViewers()) return "Couldn't close EchoReplay Viewer to update it. Close it and try again.";
+
+			if (Directory.Exists(ViewerDir))
+			{
+				if (Directory.Exists(old)) Directory.Delete(old, true);
+				MoveWithRetry(ViewerDir, old);
+			}
+
+			try
+			{
+				MoveWithRetry(staged, ViewerDir);
+			}
+			catch
+			{
+				if (Directory.Exists(old) && !Directory.Exists(ViewerDir)) Directory.Move(old, ViewerDir);
+				throw;
+			}
+
+			try
+			{
+				if (Directory.Exists(old)) Directory.Delete(old, true);
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				// removed by the next update
+			}
+
+			return null;
+		}
+
+		/// <summary>Windows can hold a closed program's files for a moment (antivirus, process teardown).</summary>
+		private static void MoveWithRetry(string from, string to)
+		{
+			for (int attempt = 1; ; attempt++)
+			{
+				try
+				{
+					Directory.Move(from, to);
+					return;
+				}
+				catch (Exception e) when (attempt < 10 && (e is IOException or UnauthorizedAccessException))
+				{
+					Thread.Sleep(300);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Closes every viewer running from <see cref="ViewerDir"/>: asks its window to close, and ends the process if
+		/// it's still there after 3 s or has no window. Copies in other folders are left alone.
+		/// Returns false when one couldn't be closed.
+		/// </summary>
+		private static bool CloseRunningViewers()
+		{
+			bool allClosed = true;
+			foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ViewerExeName)))
+			{
+				using (p)
+				{
+					try
+					{
+						string exe = p.MainModule?.FileName;
+						if (exe != null && !string.Equals(Path.GetFullPath(exe), Path.GetFullPath(ViewerExePath), StringComparison.OrdinalIgnoreCase)) continue;
+						if (p.CloseMainWindow() && p.WaitForExit(3000)) continue;
+						p.Kill(true);
+						if (!p.WaitForExit(5000)) allClosed = false;
+					}
+					catch (Exception e)
+					{
+						if (HasExited(p)) continue;
+						Logger.LogRow(Logger.LogType.Error, $"[EchoReplay] couldn't close the viewer ({p.Id}): {e.Message}");
+						allClosed = false;
+					}
+				}
+			}
+
+			return allClosed;
+		}
+
+		private static bool HasExited(Process p)
+		{
+			try
+			{
+				return p.HasExited;
+			}
+			catch
+			{
+				return false;
 			}
 		}
 

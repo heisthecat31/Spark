@@ -3974,7 +3974,7 @@ namespace Spark
             bool update = EchoReplayManager.ViewerUpdateAvailable;
             ReplayViewerUpdateBadge.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
             ReplayViewerButton.ToolTip = update
-                ? $"EchoReplay {EchoReplayManager.LatestVersion} is out (you have {EchoReplayManager.ViewerVersion}). Click to update and open the viewer."
+                ? $"EchoReplay {EchoReplayManager.LatestVersion} is out (you have {EchoReplayManager.ViewerVersion}). Click to update and open the viewer; if it's already open, it is closed first."
                 : "EchoReplay Viewer: watch .echodemo recordings without the game";
         }
     }
