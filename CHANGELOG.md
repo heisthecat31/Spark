@@ -2,6 +2,12 @@
 
 All notable changes to Spark. New entries are added automatically by the release workflow.
 
+## [3.2.8] - 2026-12-15
+
+- 3.2.8: fix Replay viewer update failing while the viewer is open ([`5611ca8`](https://github.com/heisthecat31/Spark/commit/5611ca8a04140651b441ef9b8732fd429cf141a2))
+
+**Full changes:** https://github.com/heisthecat31/Spark/compare/update-3.2.7...update-3.2.8
+
 ## [3.2.7] - 2026-12-08
 
 - Add AI Director camera and direct memory camera writes ([`e0405b4`](https://github.com/heisthecat31/Spark/commit/e0405b4efea77421924ecf64d4e8823000d56306))
